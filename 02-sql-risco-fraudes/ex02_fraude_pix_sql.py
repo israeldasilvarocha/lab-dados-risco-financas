@@ -33,30 +33,23 @@ dados = [
 cursor.executemany("INSERT INTO transacoes_pix VALUES (?, ?, ?, ?, ?, ?)", dados)
 conn.commit()
 
-# ==============================================================================
-# TODO 1: Escreva a query SQL para detectar rajadas na madrugada (00h as 05h59)
-# Regra: agrupar por id_cliente, filtrar horario entre '00' e '05', e retornar
-# apenas clientes com 2 ou mais transacoes e soma total > 5000.00.
-# Dica SQLite: use strftime('%H', data_hora) BETWEEN '00' AND '05'
-# ==============================================================================
+# 3. Alerta 1: Rajada na madrugada (00h as 05h59)
 query_madrugada = """
-SELECT 
-    -- complete as colunas (id_cliente, COUNT(*), SUM(valor))
+SELECT
+    id_cliente,
+    COUNT(*) AS qtd_transacoes,
+    SUM(valor) AS valor_total
 FROM transacoes_pix
-WHERE -- 
-GROUP BY -- complete o agrupamento
-HAVING -- complete o filtro de quantidade e valor total
+WHERE strftime('%H', data_hora) BETWEEN '00' AND '05'
+GROUP BY id_cliente
+HAVING COUNT(*) >= 2 AND SUM(valor) > 5000.00
 """
 
 print("=== ALERTA 1: RAJADA NA MADRUGADA ===")
 for linha in cursor.execute(query_madrugada):
     print(linha)
 
-# ==============================================================================
-# TODO 2: Escreva uma Window Function com LAG() para flagrar troca de aparelho
-# Regra: comparar o device_id atual com o device_id anterior do mesmo cliente
-# ordenado por data_hora, retornando apenas onde houve mudanca de dispositivo.
-# ==============================================================================
+# 4. Alerta 2: Window Function com LAG() para troca de aparelho (ATO)
 query_troca_device = """
 WITH historico_devices AS (
     SELECT
@@ -70,8 +63,8 @@ WITH historico_devices AS (
 )
 SELECT *
 FROM historico_devices
-WHERE -- complete a condicao para pegar apenas onde device_anterior nao e nulo
-      -- e device_atual != device_anterior
+WHERE device_anterior IS NOT NULL
+  AND device_atual != device_anterior
 """
 
 print("\n=== ALERTA 2: TROCA DE DISPOSITIVO (ATO) ===")
